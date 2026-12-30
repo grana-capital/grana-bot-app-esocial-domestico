@@ -1,4 +1,4 @@
-"""Plugin do app eSocial Doméstico. Os scripts desta pasta rodam pela habilidade e pelas rotinas do app."""
+"""eSocial Doméstico app. The scripts in this folder are run by the skill and by the app's routines."""
 from pathlib import Path
 
 

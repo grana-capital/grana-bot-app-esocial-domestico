@@ -1,20 +1,23 @@
-# eSocial Doméstico, app do Grana Bot
+# eSocial Doméstico, a Grana Bot app
 
-Lê o eSocial de quem tem empregado em casa, confere no banco se a guia foi paga e avisa no dia do vencimento. Só leitura.
+Reads the eSocial of people who employ someone at home, checks the bank for the payment and warns on the due date. Read only.
 
-## Pastas
-- `app.json`: o que o app é, o que acessa e as perguntas da instalação.
-- `icone.svg`: ícone do menu e do catálogo.
-- `plugin/`: plugin do Hermes (`plugin.yaml`, `register(ctx)`, skills e código). Roda na máquina do usuário.
-- `paginas/`: páginas que aparecem no menu.
-- `testes/`: não vão para a máquina.
+This repository is a Hermes plugin. Grana Bot copies it, unchanged, to `plugins/app-esocial-domestico/` on the user's machine.
 
-## Publicar uma versão
-1. Mude `versao` no `app.json` e `version` no `plugin/plugin.yaml` (as duas iguais).
-2. Testes verdes e commit na `main`.
-3. No `grana-bot`, troque o `commit` deste app em `catalogo.json`. É esse commit fixo que chega ao usuário.
+## Layout
+- `plugin.yaml`, `__init__.py`, `skills/` and the code: the plugin. `version` lives only in `plugin.yaml`.
+- `grana_app/`: what is specific to Grana Bot. `app.json` (manifest), `icon.svg` and `pages/` (shown in the menu).
+- `tests/`
 
-Quem pode ver o app também se define lá, em `so_para`. Nada de segredo nem de dado de pessoa neste repositório.
+Structure and code are in English; everything the person reads, and the skills, are in Portuguese.
+The person's data never lives here: it goes to `app-data/esocial-domestico/` (answers in `config.json`) and `exportar/apps/esocial-domestico/`.
 
-## Testes
-    python3 testes/test_esocial.py    # sem rede, com leitura fictícia
+## Releasing
+1. Bump `version` in `plugin.yaml`.
+2. Green tests, commit on `main`.
+3. In `grana-bot`, change this app's `commit` in `catalogo.json`. That fixed commit is what reaches users.
+
+Who can see the app is also set there (`so_para`). No secrets and no personal data in this repository.
+
+## Tests
+    python3 tests/test_esocial.py    # no network, made-up reading
