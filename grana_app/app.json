@@ -2,8 +2,7 @@
  "id": "esocial-domestico",
  "name": "eSocial Doméstico",
  "category": "Casa",
- "summary": "Guias, salário e férias de quem trabalha na sua casa, numa página só.",
- "description": "Para quem tem empregada, babá, cuidador ou caseiro registrado. O Grana Smart lê o seu eSocial, confere no banco se a guia foi paga e avisa no dia do vencimento.",
+ "about": "Para quem tem empregada, babá, cuidador ou caseiro registrado. O Grana Smart lê o seu eSocial, confere no banco se a guia foi paga e avisa no dia do vencimento.",
  "access": [
   {
    "type": "browser",
