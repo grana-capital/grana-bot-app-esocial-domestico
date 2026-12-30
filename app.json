@@ -1,0 +1,94 @@
+{
+ "id": "esocial-domestico",
+ "nome": "eSocial Doméstico",
+ "versao": "1.0.1",
+ "categoria": "Casa",
+ "resumo": "Guias, salário e férias de quem trabalha na sua casa, numa página só.",
+ "descricao": "Para quem tem empregada, babá, cuidador ou caseiro registrado. O Grana Smart lê o seu eSocial, confere no banco se a guia foi paga e avisa no dia do vencimento.",
+ "acessa": [
+  {
+   "tipo": "navegador",
+   "texto": "O eSocial aberto no seu Chrome. Você entra com o gov.br; a senha não passa pelo Grana Smart."
+  },
+  {
+   "tipo": "transacoes",
+   "texto": "As saídas das suas contas, para achar o pagamento da guia e do salário."
+  },
+  {
+   "tipo": "mensagens",
+   "texto": "Seu WhatsApp, para o aviso no dia do vencimento."
+  }
+ ],
+ "nao_faz": "Não fecha folha, não emite guia, não programa férias e não paga nada.",
+ "perguntas": [
+  {
+   "chave": "dia_salario",
+   "tipo": "numero",
+   "rotulo": "Dia em que você paga o salário",
+   "ajuda": "Do mês seguinte. A lei permite até o dia 7.",
+   "min": 1,
+   "max": 7,
+   "padrao": "5"
+  },
+  {
+   "chave": "folga",
+   "tipo": "opcao",
+   "rotulo": "Folga da semana",
+   "padrao": "0",
+   "opcoes": [
+    {
+     "valor": "0",
+     "rotulo": "Domingo"
+    },
+    {
+     "valor": "6",
+     "rotulo": "Sábado"
+    },
+    {
+     "valor": "06",
+     "rotulo": "Sábado e domingo"
+    }
+   ]
+  },
+  {
+   "chave": "feriados",
+   "tipo": "texto",
+   "rotulo": "Feriados da sua cidade e estado",
+   "ajuda": "Dia e mês, separados por vírgula. Os nacionais já estão incluídos.",
+   "exemplo": "20/01, 23/04",
+   "max": 120,
+   "opcional": true
+  }
+ ],
+ "paginas": [
+  {
+   "arquivo": "esocial.html",
+   "titulo": "eSocial Doméstico",
+   "nome": "eSocial",
+   "resumo": "Guias, salário e férias de quem trabalha na sua casa."
+  }
+ ],
+ "preparar": "montar.py",
+ "rotinas": [
+  {
+   "chave": "atualizar",
+   "nome": "eSocial: procurar pagamentos",
+   "texto": "Todo dia, às 7h, procura no banco o pagamento da guia e do salário.",
+   "quando": "0 7 * * *",
+   "script": "atualizar.py",
+   "entrega": "local"
+  },
+  {
+   "chave": "vencimento",
+   "nome": "eSocial: aviso de vencimento",
+   "texto": "No dia do vencimento da guia, às 8h30, avisa no WhatsApp se não achar o pagamento.",
+   "quando": "30 8 * * *",
+   "script": "vencimento.py",
+   "entrega": "whatsapp_cloud"
+  }
+ ],
+ "comecar": {
+  "rotulo": "Ler meu eSocial",
+  "pedido": "Lê o meu eSocial para o app eSocial Doméstico"
+ }
+}

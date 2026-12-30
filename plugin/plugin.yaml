@@ -1,0 +1,5 @@
+name: app-esocial-domestico
+version: 1.0.1
+description: "eSocial Doméstico: guias, salário e férias de quem trabalha na casa do usuário."
+author: Grana Capital
+kind: standalone

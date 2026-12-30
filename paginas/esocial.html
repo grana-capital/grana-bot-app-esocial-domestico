@@ -1,0 +1,124 @@
+<style>
+#sim{margin-top:14px}
+@media (max-width:560px){
+ #pend table,#pend tbody,#res table,#res tbody{display:block;width:100%}
+ #pend tr:first-child,#res tr:first-child{display:none}
+ #pend tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0}
+ #pend td,#res td{display:block;padding:0;border:0;white-space:normal}
+ #pend td:nth-child(3){display:none}
+ #pend td:nth-child(4){grid-column:1/-1}
+ #res tr{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 0}
+ #res td::before{content:attr(data-r);display:block;font-size:.8rem;opacity:.7}
+}
+</style>
+<h1>eSocial Doméstico</h1>
+<p class="sub" id="sub"></p>
+<div id="vazio"></div>
+<div id="tudo" hidden>
+<div class="kpis" id="kpis"></div>
+<section><h2>Em aberto</h2><div class="card" id="pend"></div></section>
+<section id="s-fer"><h2>Férias</h2><div class="grid" id="fer"></div>
+<div class="card" id="sim" hidden>
+  <div class="card-cab"><b>Simular férias</b></div>
+  <div class="campos">
+    <label>Período<select id="per"></select></label>
+    <label>Parcelas<select id="par"><option value="1">1</option><option value="2">2</option></select></label>
+    <label>Início<input type="date" id="i1"></label>
+    <label>Dias<input type="number" id="d1" min="1" max="30" inputmode="numeric"></label>
+    <label class="p2">2º início<input type="date" id="i2"></label>
+    <label class="p2">2º dias<input type="number" id="d2" min="1" max="30" inputmode="numeric"></label>
+  </div>
+  <div id="res" aria-live="polite"></div>
+</div></section>
+</div>
+<script>
+(function(){
+const $=s=>document.querySelector(s), esc=s=>GB.esc(String(s==null?'':s)), hoje=new Date(new Date().toDateString());
+const dBR=s=>{const m=/(\d{2})\/(\d{2})\/(\d{4})/.exec(s||'');return m?new Date(+m[3],m[2]-1,+m[1]):null};
+const f=d=>d?d.toLocaleDateString('pt-BR'):'—', mais=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dias=d=>Math.round((d-hoje)/864e5);
+const prazo=d=>{const n=dias(d),a=Math.abs(n);if(!n)return 'hoje';const t=a<60?a+(a>1?' dias':' dia'):Math.floor(a/30.44)+' meses';return n<0?'venceu há '+t:'faltam '+t};
+const tag=(t,c)=>'<span class="tag '+c+'">'+esc(t)+'</span>';
+const intervalo=s=>{const m=String(s||'').match(/\d{2}\/\d{2}\/\d{4}/g);return m&&m.length>1?{ini:dBR(m[0]),fim:dBR(m[1])}:null};
+GB.dados('arquivo',{caminho:'apps/esocial-domestico/dados.json'}).then(r=>desenhar(r.dados||{}),()=>desenhar({}));
+
+function desenhar(d){
+  if(!d.lido_em){
+    const f=document.getElementById('gb-vivo'); if(f) f.remove();
+    $('#vazio').innerHTML='<div class="card"><b>Falta ler o seu eSocial</b><p class="sub">Na conversa, peça: “lê o meu eSocial”. Você entra com o gov.br no seu Chrome e o resto é automático.</p></div>';
+    return;
+  }
+  $('#tudo').hidden=false;
+  $('#sub').textContent='eSocial lido em '+new Date(d.lido_em).toLocaleDateString('pt-BR')+'. Pagamentos do banco conferidos em '+new Date(d.gerado_em).toLocaleDateString('pt-BR')+'.';
+  abertos(d); ferias(d);
+}
+function abertos(d){
+  const ok=GB.guardado('conferidas')||{}, L=[], varios=new Set(d.folha.flatMap(x=>x.linhas.map(l=>l.nome))).size>1;
+  for(const g of d.guias){
+    const v=dBR(g.vencimento), pago=g.declarado!=null&&(g.pago||0)>=g.declarado-.005;
+    if(pago||ok[g.competencia]) continue;
+    const it={o:'Guia de '+g.competencia,v:g.declarado,d:v,k:'guia'};
+    if(!/^encerrad/i.test(g.situacao)){if(!v||v<hoje) continue; Object.assign(it,{s:'folha aberta',c:'warn'})}
+    else if(g.declarado==null) continue;
+    else if(g.pago_banco) Object.assign(it,{s:'pago, sem baixa',c:'warn',x:'saiu do banco em '+g.pago_banco,id:g.competencia});
+    else if(v&&v<hoje) Object.assign(it,{s:'sem pagamento',c:'bad',x:prazo(v),id:g.competencia});
+    else Object.assign(it,{s:'a pagar',c:'warn',x:v?prazo(v):''});
+    L.push(it);
+  }
+  const ult=[...d.folha].reverse().find(x=>x.linhas.some(l=>l.liq));
+  if(ult){
+    const a=+ult.comp.slice(0,4),m=+ult.comp.slice(4),v=new Date(a,m,d.config.dia_salario);
+    for(const l of ult.linhas) if(l.liq&&!l.pago_banco)
+      L.push({o:'Salário de '+GB.mes(a+'-'+ult.comp.slice(4),true)+(varios?' · '+l.nome:''),v:l.liq,d:v,k:'sal',s:v<hoje?'não achei no banco':'a pagar',c:v<hoje?'bad':'warn',x:prazo(v)});
+  }
+  L.sort((a,b)=>(a.d||0)-(b.d||0));
+  $('#pend').innerHTML=L.length?'<table><tr><th>O quê</th><th class="r">Valor</th><th>Prazo</th><th>Situação</th></tr>'+L.map(x=>'<tr><td>'+esc(x.o)+'</td><td class="r">'+(x.v!=null?GB.reais(x.v):'—')+'</td><td>'+f(x.d)+'</td><td>'+tag(x.s,x.c)+(x.x?' <small>'+esc(x.x)+'</small>':'')+(x.id?' <button type="button" class="btn sm" data-id="'+esc(x.id)+'">Já conferi</button>':'')+'</td></tr>').join('')+'</table>':'<p class="sub">Nada em aberto.</p>';
+  document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{const c=GB.guardado('conferidas')||{};c[b.dataset.id]=1;GB.guardar('conferidas',c);abertos(d)});
+  const prox=L.find(x=>x.k==='guia'&&x.d>=hoje&&x.v!=null&&x.s==='a pagar'), sal=L.find(x=>x.k==='sal'), K=[];
+  if(prox) K.push(['Próxima guia',GB.reais(prox.v),prazo(prox.d)]);
+  if(sal) K.push(['Salário',GB.reais(sal.v),sal.x]);
+  const livre=d.empregados.flatMap(e=>periodos(e)).filter(p=>p.tipo==='conceder').sort((a,b)=>a.lim-b.lim)[0];
+  if(livre) K.push(['Férias a conceder',livre.disp+' dias','até '+f(livre.lim)]);
+  $('#kpis').innerHTML=K.map(k=>'<div class="kpi"><span>'+esc(k[0])+'</span><b>'+esc(k[1])+'</b><i>'+esc(k[2])+'</i></div>').join('');
+}
+function periodos(e){
+  return e.ferias.map(x=>{const a=intervalo(x.aquisitivo);if(!a||!(x.dias_disponiveis>0))return null;
+    const lim=new Date(a.fim.getFullYear()+1,a.fim.getMonth(),a.fim.getDate());
+    return {nome:e.nome,a:a,lim:lim,dir:x.dias_direito,disp:x.dias_disponiveis,con:x.dias_concedidos,tipo:a.fim>=hoje?'aquisicao':lim>=hoje?'conceder':'vencida'}}).filter(Boolean);
+}
+function ferias(d){
+  const P=d.empregados.flatMap(periodos), varios=d.empregados.length>1, nome=p=>(varios&&p.nome?p.nome+' · ':'')+p.a.ini.getFullYear()+'/'+p.a.fim.getFullYear();
+  if(!P.length){$('#fer').innerHTML='<p class="sub">Nenhum período em aberto.</p>';return}
+  const T={aquisicao:['em aquisição',''],conceder:['a conceder','warn'],vencida:['prazo vencido','bad']};
+  $('#fer').innerHTML=P.map(p=>'<div class="card"><div class="card-cab"><b>'+esc(nome(p))+'</b>'+tag(T[p.tipo][0],T[p.tipo][1])+'</div>'
+    +(p.tipo==='aquisicao'?'<div class="grande">'+Math.max(0,Math.min(12,Math.floor((hoje-p.a.ini)/(p.a.fim-p.a.ini)*12)))+'<small> de 12 meses</small></div><p class="sub">Completa em '+f(p.a.fim)+'</p>'
+      :'<div class="grande">'+p.disp+'<small> dias</small></div><p class="sub">'+(p.tipo==='vencida'?'O prazo era ':'Conceder até ')+f(p.lim)+'</p>')+'</div>').join('');
+  const O=P.filter(p=>p.tipo==='conceder'); if(!O.length) return;
+  $('#sim').hidden=false;
+  const fer=new Set(d.feriados), folga=x=>d.config.folga.includes(String(x.getDay()))||fer.has(iso(x));
+  const ruim=x=>folga(x)||folga(mais(x,1))||folga(mais(x,2)), livre=x=>{for(let i=0;i<60&&ruim(x);i++)x=mais(x,1);return x};
+  $('#per').innerHTML=O.map((p,i)=>'<option value="'+i+'">'+esc(nome(p))+' ('+p.disp+' dias)</option>').join('');
+  const de=s=>{const m=/^(\d+)-(\d+)-(\d+)$/.exec(s);return m?new Date(+m[1],m[2]-1,+m[3]):null};
+  function padrao(){const p=O[+$('#per').value], dois=$('#par').value==='2';
+    document.querySelectorAll('.p2').forEach(e=>e.style.display=dois?'':'none');
+    const a=livre(mais(hoje,30)), n=dois?Math.min(14,p.disp-1):p.disp; $('#i1').value=iso(a); $('#d1').value=n;
+    $('#d2').value=dois?p.disp-n:''; $('#i2').value=dois?iso(livre(mais(a,n+30))):''; conta()}
+  function conta(){
+    const p=O[+$('#per').value], dois=$('#par').value==='2', E=[],W=[],R=[[de($('#i1').value),+$('#d1').value]]; if(dois) R.push([de($('#i2').value),+$('#d2').value]);
+    if(R.some(r=>!r[0]||!(r[1]>=1))){$('#res').innerHTML='<ul class="checks"><li class="warn">Preencha início e dias</li></ul>';return}
+    const soma=R.reduce((s,r)=>s+r[1],0);
+    if(soma>p.disp) E.push('Passa dos '+p.disp+' dias disponíveis'); else if(soma<p.disp) W.push('Ficam '+(p.disp-soma)+' dias para depois');
+    if(dois&&Math.max(R[0][1],R[1][1])<14) E.push('Um período precisa de 14 dias ou mais');
+    if(dois&&R[1][0]<mais(R[0][0],R[0][1])) E.push('O 2º período começa antes do fim do 1º');
+    R.forEach((r,i)=>{const q=dois?(i+1)+'º período: ':'';
+      if(r[0]<mais(hoje,30)) E.push(q+'faltam menos de 30 dias para o aviso');
+      if(ruim(r[0])) E.push(q+'começa em folga, feriado ou nos 2 dias antes');
+      if(mais(r[0],r[1]-1)>p.lim) E.push(q+'termina depois de '+f(p.lim))});
+    $('#res').innerHTML=(E.length||W.length?'<ul class="checks">'+E.map(t=>'<li class="bad">'+esc(t)+'</li>').join('')+W.map(t=>'<li class="warn">'+esc(t)+'</li>').join('')+'</ul>':'')
+      +(E.length?'':'<table><tr><th>Início</th><th>Fim</th><th>Avisar até</th><th>Pagar até</th></tr>'+R.map(r=>'<tr><td data-r="Início">'+f(r[0])+'</td><td data-r="Fim">'+f(mais(r[0],r[1]-1))+'</td><td data-r="Avisar até">'+f(mais(r[0],-30))+'</td><td data-r="Pagar até">'+f(mais(r[0],-2))+'</td></tr>').join('')+'</table>');
+  }
+  $('#per').onchange=$('#par').onchange=padrao; ['i1','d1','i2','d2'].forEach(i=>$('#'+i).oninput=conta); padrao();
+}
+})();
+</script>
