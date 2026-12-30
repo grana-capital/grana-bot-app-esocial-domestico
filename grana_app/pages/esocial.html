@@ -33,7 +33,8 @@
 </div>
 <script>
 (function(){
-const $=s=>document.querySelector(s), esc=s=>GB.esc(String(s==null?'':s)), hoje=new Date(new Date().toDateString());
+const $=s=>document.querySelector(s), esc=s=>GB.esc(String(s==null?'':s)), today=()=>new Date(new Date().toDateString());
+let hoje=today(), last='';
 const dBR=s=>{const m=/(\d{2})\/(\d{2})\/(\d{4})/.exec(s||'');return m?new Date(+m[3],m[2]-1,+m[1]):null};
 const f=d=>d?d.toLocaleDateString('pt-BR'):'—', mais=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -41,7 +42,11 @@ const dias=d=>Math.round((d-hoje)/864e5);
 const prazo=d=>{const n=dias(d),a=Math.abs(n);if(!n)return 'hoje';const t=a<60?a+(a>1?' dias':' dia'):Math.floor(a/30.44)+' meses';return n<0?'venceu há '+t:'faltam '+t};
 const tag=(t,c)=>'<span class="tag '+c+'">'+esc(t)+'</span>';
 const intervalo=s=>{const m=String(s||'').match(/\d{2}\/\d{2}\/\d{4}/g);return m&&m.length>1?{ini:dBR(m[0]),fim:dBR(m[1])}:null};
-GB.dados('arquivo',{caminho:'apps/esocial-domestico/data.json'}).then(r=>desenhar(r.dados||{}),()=>desenhar({}));
+const load=()=>GB.dados('arquivo',{caminho:'apps/esocial-domestico/data.json'}).then(r=>r.dados||{});
+const show=d=>{hoje=today(); last=hoje+JSON.stringify(d); desenhar(d)};
+load().then(show,()=>desenhar({}));
+// Back on screen: read behind, and draw again only if the data or the day changed (drawing resets the vacation simulator).
+GB.aoMostrar(async()=>{const d=await load(); return today()+JSON.stringify(d)===last?null:()=>show(d)});
 
 function desenhar(d){
   if(!d.read_at){
@@ -49,7 +54,7 @@ function desenhar(d){
     $('#vazio').innerHTML='<div class="card"><b>Falta ler o seu eSocial</b><p class="sub">Na conversa, peça: “lê o meu eSocial”. Você entra com o gov.br no seu Chrome e o resto é automático.</p></div>';
     return;
   }
-  $('#tudo').hidden=false;
+  $('#vazio').innerHTML=''; $('#tudo').hidden=false;
   $('#sub').textContent='eSocial lido em '+new Date(d.read_at).toLocaleDateString('pt-BR')+'. Pagamentos do banco conferidos em '+new Date(d.built_at).toLocaleDateString('pt-BR')+'.';
   abertos(d); ferias(d);
 }
@@ -94,8 +99,7 @@ function ferias(d){
   $('#fer').innerHTML=P.map(p=>'<div class="card"><div class="card-cab"><b>'+esc(nome(p))+'</b>'+tag(T[p.tipo][0],T[p.tipo][1])+'</div>'
     +(p.tipo==='aquisicao'?'<div class="grande">'+Math.max(0,Math.min(12,Math.floor((hoje-p.a.ini)/(p.a.fim-p.a.ini)*12)))+'<small> de 12 meses</small></div><p class="sub">Completa em '+f(p.a.fim)+'</p>'
       :'<div class="grande">'+p.disp+'<small> dias</small></div><p class="sub">'+(p.tipo==='vencida'?'O prazo era ':'Conceder até ')+f(p.lim)+'</p>')+'</div>').join('');
-  const O=P.filter(p=>p.tipo==='conceder'); if(!O.length) return;
-  $('#sim').hidden=false;
+  const O=P.filter(p=>p.tipo==='conceder'); $('#sim').hidden=!O.length; if(!O.length) return;
   const fer=new Set(d.holidays), folga=x=>d.config.day_off.includes(String(x.getDay()))||fer.has(iso(x));
   const ruim=x=>folga(x)||folga(mais(x,1))||folga(mais(x,2)), livre=x=>{for(let i=0;i<60&&ruim(x);i++)x=mais(x,1);return x};
   $('#per').innerHTML=O.map((p,i)=>'<option value="'+i+'">'+esc(nome(p))+' ('+p.disp+' dias)</option>').join('');
