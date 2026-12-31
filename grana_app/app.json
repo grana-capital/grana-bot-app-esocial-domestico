@@ -9,46 +9,6 @@
   "O canal de avisos que você escolheu, para o aviso no dia do vencimento."
  ],
  "limits": "Não fecha folha, não emite guia, não programa férias e não paga nada.",
- "questions": [
-  {
-   "key": "salary_day",
-   "type": "number",
-   "label": "Dia em que você paga o salário",
-   "help": "Do mês seguinte. A lei permite até o dia 7.",
-   "default": "5",
-   "min": 1,
-   "max": 7
-  },
-  {
-   "key": "day_off",
-   "type": "choice",
-   "label": "Folga da semana",
-   "default": "0",
-   "options": [
-    {
-     "value": "0",
-     "label": "Domingo"
-    },
-    {
-     "value": "6",
-     "label": "Sábado"
-    },
-    {
-     "value": "06",
-     "label": "Sábado e domingo"
-    }
-   ]
-  },
-  {
-   "key": "holidays",
-   "type": "text",
-   "label": "Feriados da sua cidade e estado",
-   "help": "Dia e mês, separados por vírgula. Os nacionais já estão incluídos.",
-   "example": "20/01, 23/04",
-   "max": 120,
-   "optional": true
-  }
- ],
  "pages": [
   {
    "file": "esocial.html",

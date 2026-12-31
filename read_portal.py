@@ -8,90 +8,25 @@ Output: one JSON line with "state":
   ready       read and updated the page ("missing" lists what did not come)
   failed      nothing was replaced; the previous data stays
 """
-import base64
-import hashlib
-import hmac
 import json
 import os
 import re
 import sys
 import time
-import urllib.error
-import urllib.request
 
 import common as C
 import build
 
-ROUTER = os.environ.get("ROUTER_PUB", "https://in.bot.grana.capital").rstrip("/")
-HUB = os.environ.get("GRANA_HUB_MCP") or ROUTER + "/browser/mcp"
 PORTAL = os.environ.get("ESOCIAL_PORTAL", "https://www.esocial.gov.br").rstrip("/")
 START = PORTAL + "/portal/Home/Inicial?tipoEmpregador=EMPREGADOR_DOMESTICO"
 WAIT_S = int(os.environ.get("ESOCIAL_WAIT_S", "480"))
 CHUNK = 45000
 
 
-class Failure(Exception):
-    pass
+Failure = C.grana_kit.BrowserError
 
 
-def browser_key() -> str:
-    """The browser key, derived from the machine token because routines do not get the environment."""
-    k = os.environ.get("GRANA_BROWSER_KEY")
-    if k:
-        return k
-    t = open("/grana/maquina_token").read().strip()
-    return f"gbb-{t[4:-49]}-" + hmac.new(t.encode(), b"browser-mcp", hashlib.sha256).hexdigest()[:48]
-
-
-class Browser:
-    def __init__(self):
-        self.sid, self.n = "", 0
-        self._rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
-                                 "clientInfo": {"name": "esocial-domestico", "version": "1"}})
-        self._rpc("notifications/initialized", None)
-
-    def _rpc(self, method, params):
-        self.n += 1
-        body = {"jsonrpc": "2.0", "method": method}
-        if params is not None:
-            body.update(id=self.n, params=params)
-        h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-             "Authorization": "Bearer " + browser_key(), **({"Mcp-Session-Id": self.sid} if self.sid else {})}
-        try:
-            with urllib.request.urlopen(urllib.request.Request(HUB, json.dumps(body).encode(), h), timeout=90) as r:
-                self.sid = r.headers.get("Mcp-Session-Id") or self.sid
-                txt = r.read().decode("utf-8", "replace")
-        except (urllib.error.URLError, OSError) as e:
-            raise Failure(f"navegador: {type(e).__name__}") from e
-        for p in [ln[5:] for ln in txt.splitlines() if ln.startswith("data:")] or [txt]:
-            try:
-                d = json.loads(p)
-            except ValueError:
-                continue
-            if isinstance(d, dict) and d.get("id") == self.n:
-                if d.get("error"):
-                    raise Failure("navegador recusou o pedido")
-                return d.get("result") or {}
-        return {}
-
-    def run(self, *commands) -> tuple[bool, str]:
-        r = self._rpc("tools/call", {"name": "browser", "arguments": {"commands": "\n".join(commands)}})
-        t = "\n".join(c.get("text", "") for c in r.get("content") or [])
-        return not r.get("isError") and "✗ step" not in t, t
-
-    def js(self, code: str) -> str:
-        """Runs a function in the tab and returns its whole text (base64, so the output format does not matter)."""
-        f = "async () => { const v = await (" + " ".join(x.strip() for x in code.splitlines()) + ")(); "
-        f += "const b = new TextEncoder().encode(String(v)); let s = ''; for (const x of b) s += String.fromCharCode(x); "
-        f += "return 'GS[' + btoa(s) + ']GS'; }"
-        ok, t = self.run('eval "' + f.replace('"', '\\"') + '" --max all')
-        m = re.search(r"GS\[([A-Za-z0-9+/=]*)\]GS", t)
-        if not ok or not m:
-            raise Failure("a aba não respondeu")
-        return base64.b64decode(m[1]).decode("utf-8", "replace")
-
-
-def open_tab(nav: Browser):
+def open_tab(nav):
     host = re.escape(PORTAL.split("://", 1)[1])
     _, listing = nav.run("tab list")
     for ln in listing.splitlines():
@@ -103,7 +38,7 @@ def open_tab(nav: Browser):
         raise Failure("não abriu o eSocial")
 
 
-def logged_in(nav: Browser) -> bool:
+def logged_in(nav) -> bool:
     # without a session the portal goes to login.esocial.gov.br or shows the "Entrar com gov.br" button
     return nav.js("() => (location.href.startsWith('" + PORTAL + "/portal') && "
                   "!/entrar com\\s*gov/i.test(document.body.innerText)) ? '1' : '0'") == "1"
@@ -144,7 +79,7 @@ def merge(new: dict, old: dict) -> dict:
 
 def main() -> dict:
     try:
-        nav = Browser()
+        nav = C.grana_kit.person_browser()
         ok, t = nav.run("tab list")
         if not ok and "conectar_navegador" in t:
             return {"state": "no_browser"}

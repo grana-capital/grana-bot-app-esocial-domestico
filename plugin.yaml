@@ -1,5 +1,11 @@
 name: app-esocial-domestico
-version: 1.1.5
+version: 1.2.0
 description: "Guias, salário e férias de quem trabalha na sua casa, numa página só."
 author: Grana Capital
 kind: standalone
+provides_tools:
+  - esocial_data
+config_schema:
+  salary_day: {type: int, label: Dia em que você paga o salário, description: Do mês seguinte. A lei permite até o dia 7., required: true, default: 5, min: 1, max: 7}
+  day_off: {type: list, label: Folga da semana, choices: ["0", "6"], labels: {"0": Domingo, "6": Sábado}, default: ["0"]}
+  holidays: {type: list, label: Feriados da sua cidade e estado, description: "Dia e mês, separados por vírgula. Os nacionais já estão incluídos.", example: "20/01, 23/04"}

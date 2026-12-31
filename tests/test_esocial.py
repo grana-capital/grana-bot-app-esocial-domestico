@@ -86,6 +86,8 @@ g = lambda pago="", v=712.59: {"read_at": "2026-12-10T08:00:00-03:00", "bills": 
 chk("avisa só no dia do vencimento", V.notice(date(2026, 12, 18), g()).startswith("Hoje vence a guia do eSocial de novembro de 2026: R$ 712,59.")
     and not V.notice(date(2026, 12, 17), g()) and not V.notice(date(2026, 12, 20), g()))
 chk("guia paga no banco não gera aviso", V.notice(date(2026, 12, 18), g("17/12/2026")) == "")
+chk("guia que a pessoa marcou como conferida não gera aviso", V.notice(date(2026, 12, 18), g(), {"Novembro/2026": 1}) == "")
+chk("feriados em lista, ou no texto de antes", C.local_holidays(2026, ["20/01"]) == C.local_holidays(2026, "20/01") == {date(2026, 1, 20)} and not C.local_holidays(2026, None))
 chk("sem leitura do portal não avisa", V.notice(date(2026, 12, 18), {"bills": []}) == "")
 
 # ── banco: pela leitura pública da conta (grana_kit.account)
@@ -100,7 +102,7 @@ def fake_account(name, params):
 
 A.grana_kit.account = fake_account
 s = A.outflows()
-chk("lê todas as páginas de saídas da conta, com o dia no horário do Brasil", SEEN == [("conta.transacoes", 1, "DEBIT"), ("conta.transacoes", 2, "DEBIT")]
+chk("lê todas as páginas de saídas da conta, com o dia no horário do Brasil", SEEN == [("grana.transacoes", 1, "DEBIT"), ("grana.transacoes", 2, "DEBIT")]
     and [(x["id"], x["amount"], x["day"], x["text"].strip()) for x in s] == [(f"x{n}", 712.59, date(2026, 12, 18), "MINISTERIO DA FAZENDA") for n in (1, 2)])
 
 shutil.rmtree(HOME_DIR, ignore_errors=True)

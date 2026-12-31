@@ -23,7 +23,7 @@ O eSocial é lento: a primeira leitura passa por todos os anos e pode levar vár
 
 ## Responder
 
-- Leia `/data/home/exportar/apps/esocial-domestico/data.json`. `read_at` é a data da leitura; diga essa data ao falar de guia, folha ou férias.
+- Chame `esocial_data`. `checked_by_user` são as guias que a pessoa marcou como “Já conferi” na página: não cobre essas de novo. `read_at` é a data da leitura; diga essa data ao falar de guia, folha ou férias.
 - `paid` é a baixa da Receita. `bank_paid` é uma saída de mesmo valor achada nas contas: prova que o dinheiro saiu, não que a Receita deu baixa, que pode demorar alguns dias.
 - Guia com `paid` zero e vencimento futuro não é atraso.
 - Todo dia o app procura pagamentos no banco. Guias, folha e férias só mudam com uma leitura nova.

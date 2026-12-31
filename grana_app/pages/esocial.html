@@ -43,7 +43,8 @@ const prazo=d=>{const n=dias(d),a=Math.abs(n);if(!n)return 'hoje';const t=a<60?a
 const tag=(t,c)=>'<span class="tag '+c+'">'+esc(t)+'</span>';
 const intervalo=s=>{const m=String(s||'').match(/\d{2}\/\d{2}\/\d{4}/g);return m&&m.length>1?{ini:dBR(m[0]),fim:dBR(m[1])}:null};
 const load=()=>GB.dados('arquivo',{caminho:'apps/esocial-domestico/data.json'}).then(r=>r.dados||{});
-const show=d=>{dado=d; hoje=today(); last=hoje+JSON.stringify(d); desenhar(d)};
+const dizer=()=>GB.contexto(dado&&dado.read_at?{lido_em:dado.read_at,guias:dado.bills,folha:dado.payroll,ferias:dado.employees,conferidas_pela_pessoa:Object.keys(GB.guardado('conferidas')||{})}:{sem_leitura:true});
+const show=d=>{dado=d; dizer(); hoje=today(); last=hoje+JSON.stringify(d); desenhar(d)};
 let dado=null; GB.aoEsconderValores(()=>{if(dado&&dado.read_at) abertos(dado)});
 load().then(show,()=>desenhar({}));
 // Back on screen: read behind, and draw again only if the data or the day changed (drawing resets the vacation simulator).
@@ -52,7 +53,8 @@ GB.aoMostrar(async()=>{const d=await load(); return today()+JSON.stringify(d)===
 function desenhar(d){
   if(!d.read_at){
     const f=document.getElementById('gb-vivo'); if(f) f.remove();
-    $('#vazio').innerHTML='<div class="card"><b>Falta ler o seu eSocial</b><p class="sub">Na conversa, peça: “lê o meu eSocial”. Você entra com o gov.br no seu Chrome e o resto é automático.</p></div>';
+    $('#vazio').innerHTML='<div class="card"><b>Falta ler o seu eSocial</b><p class="sub">Você entra com o gov.br no seu Chrome e o resto é automático.</p><p><button type="button" class="btn pri" id="ler">Ler meu eSocial</button></p></div>';
+    $('#ler').onclick=()=>GB.pedir('Lê o meu eSocial para o app eSocial Doméstico');
     return;
   }
   $('#vazio').innerHTML=''; $('#tudo').hidden=false;
@@ -80,7 +82,7 @@ function abertos(d){
   }
   L.sort((a,b)=>(a.d||0)-(b.d||0));
   $('#pend').innerHTML=L.length?'<table><tr><th>O quê</th><th class="r">Valor</th><th>Prazo</th><th>Situação</th></tr>'+L.map(x=>'<tr><td>'+esc(x.o)+'</td><td class="r">'+(x.v!=null?GB.reais(x.v):'—')+'</td><td>'+f(x.d)+'</td><td>'+tag(x.s,x.c)+(x.x?' <small>'+esc(x.x)+'</small>':'')+(x.id?' <button type="button" class="btn sm" data-id="'+esc(x.id)+'">Já conferi</button>':'')+'</td></tr>').join('')+'</table>':'<p class="sub">Nada em aberto.</p>';
-  document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{const c=GB.guardado('conferidas')||{};c[b.dataset.id]=1;GB.guardar('conferidas',c);abertos(d)});
+  document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{const c=GB.guardado('conferidas')||{};c[b.dataset.id]=1;GB.guardar('conferidas',c);dizer();abertos(d)});
   const prox=L.find(x=>x.k==='guia'&&x.d>=hoje&&x.v!=null&&x.s==='a pagar'), sal=L.find(x=>x.k==='sal'), K=[];
   if(prox) K.push(['Próxima guia',GB.reais(prox.v),prazo(prox.d)]);
   if(sal) K.push(['Salário',GB.reais(sal.v),sal.x]);

@@ -3,13 +3,16 @@ import json
 import os
 import re
 from datetime import date, datetime, timedelta
+import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 HERE = Path(__file__).resolve().parent
-HOME = Path(os.environ.get("HERMES_HOME") or HERE.parent.parent)
-DATA = HOME / "app-data" / "esocial-domestico"
-OUT = HOME / "exportar" / "apps" / "esocial-domestico" / "data.json"
+sys.path.append(os.environ.get("GRANA_LIB", "/grana/lib"))   # read_portal.py runs from the terminal, without the machine's path
+import grana_kit  # noqa: E402
+
+APP = grana_kit.app(__file__)
+DATA, OUT = APP.data, APP.shared / "data.json"
 TZ = ZoneInfo("America/Sao_Paulo")
 MONTHS = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
          "novembro", "dezembro")
@@ -31,7 +34,7 @@ def save(p, d):
 
 
 def config():
-    return load(DATA / "config.json", {})
+    return APP.config()
 
 
 def now():
@@ -67,9 +70,10 @@ def national(a):
             } | {easter(a) - timedelta(days=2)}
 
 
-def local_holidays(a, text):
+def local_holidays(a, given):
+    text = given if isinstance(given, str) else ", ".join(given or [])      # text: answers from up to 1.1.x
     out = set()
-    for d, m in re.findall(r"(\d{1,2})/(\d{1,2})", text or ""):
+    for d, m in re.findall(r"(\d{1,2})/(\d{1,2})", text):
         try:
             out.add(date(a, int(m), int(d)))
         except ValueError:

@@ -25,7 +25,7 @@ def build() -> dict:
         for x in f["rows"] if C.parse_date(x["accrual"])]} for f in (p.get("vacation") or {}).values()]
     holidays = sorted(d.isoformat() for a in range(year, year + 3) for d in C.national(a) | C.local_holidays(a, cfg.get("holidays")))
     d = {"built_at": C.now().isoformat(timespec="seconds"), "read_at": p.get("read_at"),
-         "config": {"salary_day": int(cfg.get("salary_day") or 5), "day_off": str(cfg.get("day_off") or "0")},
+         "config": {"salary_day": int(cfg.get("salary_day") or 5), "day_off": cfg.get("day_off", ["0"])},
          "holidays": holidays, "payroll": payroll, "bills": bills, "employees": emp}
     C.save(C.OUT, d)
     return d

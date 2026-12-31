@@ -1,13 +1,10 @@
 """Looks in the bank (Grana Smart) for the payment of the bills and the salary. A hint: only the tax office settles them."""
-import os
-import sys
 from datetime import datetime, timedelta
 
 import common as C
 import build
+from common import grana_kit
 
-sys.path.append(os.environ.get("GRANA_LIB", "/grana/lib"))   # read_portal.py runs from the terminal, without the machine's path
-import grana_kit  # noqa: E402
 
 DAYS = 75
 
@@ -16,7 +13,7 @@ def outflows() -> list:
     today = C.now().date()
     out, page = [], 1
     while page <= 30:
-        d = grana_kit.account("conta.transacoes", {"de": (today - timedelta(days=DAYS)).isoformat(), "ate": today.isoformat(),
+        d = grana_kit.account("grana.transacoes", {"de": (today - timedelta(days=DAYS)).isoformat(), "ate": today.isoformat(),
                                                    "direcao": "DEBIT", "pagina": page, "por_pagina": 100})
         for t in d.get("itens") or []:
             when = datetime.fromisoformat(str(t["data"]).replace("Z", "+00:00")).astimezone(C.TZ).date()
