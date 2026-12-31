@@ -4,18 +4,9 @@
  "category": "Casa",
  "about": "Para quem tem empregada, babá, cuidador ou caseiro registrado. O Grana Smart lê o seu eSocial, confere no banco se a guia foi paga e avisa no dia do vencimento.",
  "access": [
-  {
-   "type": "browser",
-   "text": "O eSocial aberto no seu Chrome. Você entra com o gov.br; a senha não passa pelo Grana Smart."
-  },
-  {
-   "type": "transactions",
-   "text": "As saídas das suas contas, para achar o pagamento da guia e do salário."
-  },
-  {
-   "type": "messages",
-   "text": "Seu WhatsApp, para o aviso no dia do vencimento."
-  }
+  "O eSocial aberto no seu Chrome. Você entra com o gov.br; a senha não passa pelo Grana Smart.",
+  "As saídas das suas contas, para achar o pagamento da guia e do salário.",
+  "Seu WhatsApp, para o aviso no dia do vencimento."
  ],
  "limits": "Não fecha folha, não emite guia, não programa férias e não paga nada.",
  "questions": [
