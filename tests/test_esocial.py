@@ -12,6 +12,8 @@ HOME_DIR = tempfile.mkdtemp(prefix="esocial-")
 os.environ["HERMES_HOME"] = HOME_DIR
 sys.dont_write_bytecode = True
 sys.path.insert(0, PLUGIN)
+_BOT = os.environ.get("GRANA_BOT", "")   # outside the machine: the copy in tests/kit/
+os.environ["GRANA_LIB"] = os.path.join(_BOT, "fly", "dist", "lib") if _BOT else os.path.join(PLUGIN, "tests", "kit")
 import common as C  # noqa: E402
 import find_payments as A  # noqa: E402
 import read_portal as L  # noqa: E402
@@ -86,38 +88,20 @@ chk("avisa só no dia do vencimento", V.notice(date(2026, 12, 18), g()).startswi
 chk("guia paga no banco não gera aviso", V.notice(date(2026, 12, 18), g("17/12/2026")) == "")
 chk("sem leitura do portal não avisa", V.notice(date(2026, 12, 18), {"bills": []}) == "")
 
-# ── banco: endereço e token vêm do roteador
-import threading  # noqa: E402
-from http.server import BaseHTTPRequestHandler, HTTPServer  # noqa: E402
+# ── banco: pela leitura pública da conta (grana_kit.account)
 SEEN = []
 
 
-class Fake(BaseHTTPRequestHandler):
-    def do_POST(self):
-        self.rfile.read(int(self.headers["Content-Length"]))
-        SEEN.append((self.path, self.headers["Authorization"]))
-        old = self.headers["Authorization"] == "Bearer velho"
-        d = {"base": URL, "token": "velho" if len(SEEN) == 1 else "novo"} if self.path == "/m/gstoken" else {
-            "transactions": [{"id": "x", "direction": "DEBIT", "datetime": "2026-12-18T12:00:00Z", "amount": -712.59,
-                              "description": "Ministerio da Fazenda"}], "pagination": {"totalPages": 1}}
-        b = json.dumps(d).encode()
-        self.send_response(401 if old else 200)
-        self.send_header("Content-Length", str(len(b)))
-        self.end_headers()
-        self.wfile.write(b)
-
-    def log_message(self, *a):
-        pass
+def fake_account(name, params):
+    SEEN.append((name, params["pagina"], params["direcao"]))
+    return {"paginas": 2, "itens": [{"id": f"x{params['pagina']}", "data": "2026-12-19T01:00:00Z", "valor": -712.59,
+                                     "descricao": "Ministerio da Fazenda", "contraparte": ""}]}
 
 
-srv = HTTPServer(("127.0.0.1", 0), Fake)
-URL = f"http://127.0.0.1:{srv.server_port}"
-threading.Thread(target=srv.serve_forever, daemon=True).start()
-A.ROUTER, A.MACHINE_TOKEN = URL, os.path.join(HOME_DIR, "maquina")
-open(A.MACHINE_TOKEN, "w").write("maq")
+A.grana_kit.account = fake_account
 s = A.outflows()
-chk("lê o banco no endereço do roteador e renova o token vencido", [x["amount"] for x in s] == [712.59] and [p for p, _ in SEEN]
-    == ["/m/gstoken", "/categories/transactions", "/m/gstoken", "/categories/transactions"] and SEEN[-1][1] == "Bearer novo")
+chk("lê todas as páginas de saídas da conta, com o dia no horário do Brasil", SEEN == [("conta.transacoes", 1, "DEBIT"), ("conta.transacoes", 2, "DEBIT")]
+    and [(x["id"], x["amount"], x["day"], x["text"].strip()) for x in s] == [(f"x{n}", 712.59, date(2026, 12, 18), "MINISTERIO DA FAZENDA") for n in (1, 2)])
 
 shutil.rmtree(HOME_DIR, ignore_errors=True)
 print("TUDO OK" if ok else "HÁ FALHAS")

@@ -1,55 +1,28 @@
 """Looks in the bank (Grana Smart) for the payment of the bills and the salary. A hint: only the tax office settles them."""
-import json
 import os
-import urllib.error
-import urllib.request
+import sys
 from datetime import datetime, timedelta
 
 import common as C
 import build
 
-ROUTER = os.environ.get("ROUTER_PUB", "https://in.bot.grana.capital").rstrip("/")
-MACHINE_TOKEN = os.environ.get("GRANA_MAQUINA_TOKEN_FILE", "/grana/maquina_token")
+sys.path.append(os.environ.get("GRANA_LIB", "/grana/lib"))   # read_portal.py runs from the terminal, without the machine's path
+import grana_kit  # noqa: E402
+
 DAYS = 75
-
-
-def _post(url, body, token):
-    req = urllib.request.Request(url, json.dumps(body).encode(),
-                                 {"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read() or b"{}")
-
-
-def access() -> tuple:
-    """Grana Smart address and the person's current token: the router knows both."""
-    with open(MACHINE_TOKEN) as f:
-        d = _post(ROUTER + "/m/gstoken", {}, f.read().strip())
-    if not d.get("base"):
-        raise urllib.error.URLError("o roteador não informou o endereço do Grana Smart")
-    return d["base"].rstrip("/"), d.get("token") or ""
 
 
 def outflows() -> list:
     today = C.now().date()
-    base, token = access()
-    out, page, renewed = [], 1, False
-    while page <= 15:
-        try:
-            d = _post(base + "/categories/transactions", {"filter": {
-                "datetime": {"from": (today - timedelta(days=DAYS)).isoformat(), "to": today.isoformat()},
-                "direction": "DEBIT", "visibility": "all"}, "page": page, "resultsPerPage": 200}, token)
-        except urllib.error.HTTPError as e:
-            if e.code != 401 or renewed:
-                raise
-            renewed = True   # the token may have been replaced midway
-            base, token = access()
-            continue
-        for t in d.get("transactions") or []:
-            if t.get("direction") == "DEBIT":
-                when = datetime.fromisoformat(str(t["datetime"]).replace("Z", "+00:00")).astimezone(C.TZ).date()
-                out.append({"id": t.get("_id") or t.get("id"), "amount": round(abs(float(t.get("amount") or 0)), 2),
-                            "day": when, "text": f"{t.get('description') or ''} {t.get('counterpartyName') or ''}".upper()})
-        if page >= ((d.get("pagination") or {}).get("totalPages") or 1):
+    out, page = [], 1
+    while page <= 30:
+        d = grana_kit.account("conta.transacoes", {"de": (today - timedelta(days=DAYS)).isoformat(), "ate": today.isoformat(),
+                                                   "direcao": "DEBIT", "pagina": page, "por_pagina": 100})
+        for t in d.get("itens") or []:
+            when = datetime.fromisoformat(str(t["data"]).replace("Z", "+00:00")).astimezone(C.TZ).date()
+            out.append({"id": t["id"], "amount": round(abs(float(t.get("valor") or 0)), 2), "day": when,
+                        "text": f"{t.get('descricao') or ''} {t.get('contraparte') or ''}".upper()})
+        if page >= (d.get("paginas") or 1):
             break
         page += 1
     return out

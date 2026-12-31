@@ -6,7 +6,7 @@
  "access": [
   "O eSocial aberto no seu Chrome. Você entra com o gov.br; a senha não passa pelo Grana Smart.",
   "As saídas das suas contas, para achar o pagamento da guia e do salário.",
-  "Seu WhatsApp, para o aviso no dia do vencimento."
+  "O canal de avisos que você escolheu, para o aviso no dia do vencimento."
  ],
  "limits": "Não fecha folha, não emite guia, não programa férias e não paga nada.",
  "questions": [
@@ -65,15 +65,15 @@
    "text": "Todo dia, às 7h, procura no banco o pagamento da guia e do salário.",
    "schedule": "0 7 * * *",
    "script": "find_payments.py",
-   "deliver": "local"
+   "notify": false
   },
   {
    "key": "due",
    "name": "eSocial: aviso de vencimento",
-   "text": "No dia do vencimento da guia, às 8h30, avisa no WhatsApp se não achar o pagamento.",
+   "text": "No dia do vencimento da guia, às 8h30, avisa se não achar o pagamento.",
    "schedule": "30 8 * * *",
    "script": "due_notice.py",
-   "deliver": "whatsapp"
+   "notify": true
   }
  ],
  "start": {
