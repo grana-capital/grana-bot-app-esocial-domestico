@@ -43,7 +43,8 @@ const prazo=d=>{const n=dias(d),a=Math.abs(n);if(!n)return 'hoje';const t=a<60?a
 const tag=(t,c)=>'<span class="tag '+c+'">'+esc(t)+'</span>';
 const intervalo=s=>{const m=String(s||'').match(/\d{2}\/\d{2}\/\d{4}/g);return m&&m.length>1?{ini:dBR(m[0]),fim:dBR(m[1])}:null};
 const load=()=>GB.dados('arquivo',{caminho:'apps/esocial-domestico/data.json'}).then(r=>r.dados||{});
-const show=d=>{hoje=today(); last=hoje+JSON.stringify(d); desenhar(d)};
+const show=d=>{dado=d; hoje=today(); last=hoje+JSON.stringify(d); desenhar(d)};
+let dado=null; GB.aoEsconderValores(()=>{if(dado&&dado.read_at) abertos(dado)});
 load().then(show,()=>desenhar({}));
 // Back on screen: read behind, and draw again only if the data or the day changed (drawing resets the vacation simulator).
 GB.aoMostrar(async()=>{const d=await load(); return today()+JSON.stringify(d)===last?null:()=>show(d)});
