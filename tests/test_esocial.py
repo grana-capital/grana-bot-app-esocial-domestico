@@ -12,8 +12,9 @@ HOME_DIR = tempfile.mkdtemp(prefix="esocial-")
 os.environ["HERMES_HOME"] = HOME_DIR
 sys.dont_write_bytecode = True
 sys.path.insert(0, PLUGIN)
-_BOT = os.environ.get("GRANA_BOT", "")   # outside the machine: the copy in tests/kit/
-os.environ["GRANA_LIB"] = os.path.join(_BOT, "fly", "dist", "lib") if _BOT else os.path.join(PLUGIN, "tests", "kit")
+# grana_kit comes from the SDK: run the tests with `app testar`. With GRANA_BOT, the copy of that code also works.
+if os.environ.get("GRANA_BOT"):
+    sys.path.append(os.path.join(os.environ["GRANA_BOT"], "fly", "dist", "lib"))
 import common as C  # noqa: E402
 import find_payments as A  # noqa: E402
 import read_portal as L  # noqa: E402
